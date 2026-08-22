@@ -1,0 +1,9 @@
+obj_dir/
+sim/uvm_obj_dir/
+*.vvp
+*.vcd
+*.fst
+.uvm-core/
+.venv/
+__pycache__/
+*.pyc

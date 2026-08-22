@@ -1,0 +1,52 @@
+<mxfile host="app.diagrams.net">
+  <diagram name="Block Diagram" id="pcietldlblock">
+    <mxGraphModel dx="1200" dy="800" grid="0" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1000" pageHeight="720" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+
+        <mxCell id="top" value="pcie_ep_top" style="rounded=0;whiteSpace=wrap;html=1;verticalAlign=top;fontSize=15;fontStyle=1;fillColor=none;strokeColor=#333333;strokeWidth=2;align=left;spacingLeft=10;spacingTop=6;" vertex="1" parent="1">
+          <mxGeometry x="40" y="40" width="920" height="550" as="geometry" />
+        </mxCell>
+
+        <mxCell id="tlband" value="Transaction Layer   32-bit DW" style="rounded=0;whiteSpace=wrap;html=1;verticalAlign=top;fontSize=12;fontStyle=2;fillColor=#f8fbff;strokeColor=#6c8ebf;dashed=1;align=left;spacingLeft=8;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="60" y="80" width="880" height="180" as="geometry" />
+        </mxCell>
+        <mxCell id="m1" value="tl_requester" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;" vertex="1" parent="1"><mxGeometry x="80" y="110" width="190" height="50" as="geometry" /></mxCell>
+        <mxCell id="m2" value="tl_completer" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;" vertex="1" parent="1"><mxGeometry x="290" y="110" width="190" height="50" as="geometry" /></mxCell>
+        <mxCell id="m3" value="tl_rx_dispatch" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;" vertex="1" parent="1"><mxGeometry x="500" y="110" width="190" height="50" as="geometry" /></mxCell>
+        <mxCell id="m4" value="tag_table" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;" vertex="1" parent="1"><mxGeometry x="710" y="110" width="190" height="50" as="geometry" /></mxCell>
+        <mxCell id="m5" value="tlp_format" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;" vertex="1" parent="1"><mxGeometry x="80" y="185" width="190" height="50" as="geometry" /></mxCell>
+        <mxCell id="m6" value="tlp_parse" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;" vertex="1" parent="1"><mxGeometry x="290" y="185" width="190" height="50" as="geometry" /></mxCell>
+        <mxCell id="m7" value="ecrc_gen / ecrc_chk" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;" vertex="1" parent="1"><mxGeometry x="500" y="185" width="190" height="50" as="geometry" /></mxCell>
+        <mxCell id="m8" value="cfg_space" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;" vertex="1" parent="1"><mxGeometry x="710" y="185" width="190" height="50" as="geometry" /></mxCell>
+
+        <mxCell id="gband" value="Gearbox   DW to DATA_W" style="rounded=0;whiteSpace=wrap;html=1;verticalAlign=top;fontSize=12;fontStyle=2;fillColor=#fafafa;strokeColor=#666666;dashed=1;align=left;spacingLeft=8;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="60" y="280" width="880" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="g1" value="dw_to_stream" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;fontSize=12;" vertex="1" parent="1"><mxGeometry x="230" y="308" width="220" height="50" as="geometry" /></mxCell>
+        <mxCell id="g2" value="stream_to_dw" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;fontSize=12;" vertex="1" parent="1"><mxGeometry x="540" y="308" width="220" height="50" as="geometry" /></mxCell>
+
+        <mxCell id="dlband" value="Data Link Layer   DATA_W" style="rounded=0;whiteSpace=wrap;html=1;verticalAlign=top;fontSize=12;fontStyle=2;fillColor=#f7fcf6;strokeColor=#82b366;dashed=1;align=left;spacingLeft=8;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="60" y="390" width="880" height="180" as="geometry" />
+        </mxCell>
+        <mxCell id="d1" value="dl_tx" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=12;" vertex="1" parent="1"><mxGeometry x="80" y="420" width="190" height="50" as="geometry" /></mxCell>
+        <mxCell id="d2" value="dl_rx" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=12;" vertex="1" parent="1"><mxGeometry x="290" y="420" width="190" height="50" as="geometry" /></mxCell>
+        <mxCell id="d3" value="replay_buffer" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=12;" vertex="1" parent="1"><mxGeometry x="500" y="420" width="190" height="50" as="geometry" /></mxCell>
+        <mxCell id="d4" value="fc_credits" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=12;" vertex="1" parent="1"><mxGeometry x="710" y="420" width="190" height="50" as="geometry" /></mxCell>
+        <mxCell id="d5" value="dllp_tx" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=12;" vertex="1" parent="1"><mxGeometry x="80" y="495" width="190" height="50" as="geometry" /></mxCell>
+        <mxCell id="d6" value="dllp_rx" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=12;" vertex="1" parent="1"><mxGeometry x="290" y="495" width="190" height="50" as="geometry" /></mxCell>
+        <mxCell id="d7" value="crc32   LCRC" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=12;" vertex="1" parent="1"><mxGeometry x="500" y="495" width="190" height="50" as="geometry" /></mxCell>
+        <mxCell id="d8" value="crc16   DLLP" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=12;" vertex="1" parent="1"><mxGeometry x="710" y="495" width="190" height="50" as="geometry" /></mxCell>
+
+        <mxCell id="plport" value="DL to PL byte stream        pl_tx_data / valid / ready / sop / eop / is_dllp / empty        and pl_rx mirror        width DATA_W" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="140" y="645" width="720" height="50" as="geometry" />
+        </mxCell>
+
+        <mxCell id="e1" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;strokeColor=#333333;" edge="1" parent="1" source="tlband" target="gband"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e2" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;strokeColor=#333333;" edge="1" parent="1" source="gband" target="dlband"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e3" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;startArrow=block;strokeColor=#d79b00;strokeWidth=2;" edge="1" parent="1" source="top" target="plport"><mxGeometry relative="1" as="geometry" /></mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
