@@ -7,3 +7,7 @@ sim/uvm_obj_dir/
 .venv/
 __pycache__/
 *.pyc
+
+# documentation-pass scaffolding
+.design-brief.md
+.sections/

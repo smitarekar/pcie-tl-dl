@@ -1,18 +1,66 @@
-# pcie-tl-dl
+![pcie-tl-dl](diagrams/banner.svg)
 
 ![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)
 ![Status: phase 1](https://img.shields.io/badge/status-phase%201%3A%20spec%20only-lightgrey.svg)
+![Scope: TL + DL](https://img.shields.io/badge/scope-TL%20%2B%20DL-6f42c1.svg)
+![Open items: 21](https://img.shields.io/badge/open%20items-21-d97706.svg)
 
-Transaction Layer and Data Link Layer of a PCIe Gen1/Gen2 endpoint, in
-Verilog. No Physical Layer: the DL exposes a byte-stream port so a PHY
-can be attached later.
+# pcie-tl-dl
 
-**Status: phase 1. Specification and block diagram only. No RTL yet.**
-Nothing below has been implemented. Items marked **[CONFIRM]** are
-values not yet certain and deliberately not encoded -- they get
-resolved before RTL starts, not guessed into the design. See
-[Open items requiring sign-off](#open-items-requiring-sign-off) for
-the full list.
+Transaction Layer and Data Link Layer of a PCIe Gen1/Gen2 endpoint, in Verilog. No
+Physical Layer: the DL exposes a byte-stream port so a PHY can be attached later.
+
+> **Status: phase 1. Specification and block diagram only. No RTL yet.**
+> Nothing below has been implemented. Items marked **[CONFIRM]** are values that are
+> not yet certain and are deliberately not encoded. They get resolved before RTL
+> starts, not guessed into the design. See
+> [Open items requiring sign-off](#open-items-requiring-sign-off) for all 21.
+
+## At a glance
+
+| | |
+|---|---|
+| Phase | 1 of 6, specification and interfaces |
+| RTL | none written |
+| Testbenches | none written |
+| TLP types specified | 8, across MemRd, MemWr, CfgRd0, CfgWr0, Cpl, CplD |
+| DLLP types specified | 9, across Ack, Nak, InitFC1, InitFC2, UpdateFC |
+| State machines specified | 4, with explicit binary encodings |
+| Error owners assigned | 12, one owner per error, no overlapping recovery |
+| Open items blocking RTL | 21, enumerated and unresolved |
+| Verification harness | conventions established by a throwaway probe run |
+
+```
+$ cd sim && make sim
+no modules registered yet (phase 1 is spec + diagrams only)
+nothing to simulate
+```
+
+That output is the honest state of this repository. `sim/Makefile`'s `MODULES` list
+is empty until phase 2 lands.
+
+## Why this is hard, and why there is no RTL yet
+
+PCIe is a specification most people implement from memory of a diagram. That is
+where the bugs come from. The bit position of `Fmt` moved between Gen2 and Gen3. The
+ECRC polynomial is the same CRC-32 as the LCRC but the seed, bit ordering and final
+inversion are not. Certain header bits are treated as 1 when computing the ECRC
+because routing elements may legally rewrite them. `REPLAY_TIMEOUT` is derived from
+link width and Max Payload Size rather than being a number.
+
+Every one of those is the kind of detail that produces hardware which passes a
+loopback test against itself and fails against anyone else's endpoint. The failure
+mode of guessing is not a compile error; it is a design that looks finished.
+
+So this repository does the specification first and stops. Everything believed but
+unverified is marked **[CONFIRM]** in place and listed in
+[Open items requiring sign-off](#open-items-requiring-sign-off). Twenty-one of them.
+Writing RTL against those guesses would produce something that simulates, and that
+is exactly the problem.
+
+The phase 1 work that *is* done: interface tables, explicit state encodings, a
+single owner assigned to every error, and a verification harness whose failure path
+was proven to propagate rather than assumed to.
 
 ## Scope
 
@@ -42,6 +90,29 @@ completer path. This is required by the phase-6 loopback, in which two
 endpoint instances exchange traffic directly.
 
 ## Architecture
+
+```mermaid
+flowchart TD
+  app["application<br/>req, completion, BAR0, config ports"] --> tl["Transaction Layer<br/>fixed 32-bit DW"]
+  tl --> gb["gearbox<br/>the only place both widths are visible"]
+  gb --> dl["Data Link Layer<br/>parameterized DATA_W"]
+  dl --> pl["PL byte stream<br/>sop, eop, is_dllp sideband"]
+  pl -.->|"out of scope"| phy["Physical Layer<br/>8b/10b, LTSSM, training"]
+
+  classDef external fill:#fde68a,stroke:#64748b,stroke-width:1px,color:#1a1a1a
+  classDef process fill:#c7d2fe,stroke:#64748b,stroke-width:1px,color:#1a1a1a
+  classDef input fill:#bfdbfe,stroke:#64748b,stroke-width:1px,color:#1a1a1a
+  classDef neutral fill:#e2e8f0,stroke:#64748b,stroke-width:1px,color:#1a1a1a
+
+  class app external
+  class tl,dl process
+  class gb input
+  class pl external
+  class phy neutral
+```
+
+Indigo is specified here, grey is out of scope. The dashed edge is the boundary a
+future PHY shim would sit across.
 
 ![pcie_ep_top module hierarchy](diagrams/block_diagram.svg)
 
@@ -134,6 +205,19 @@ arriving over the link.
 All headers are big-endian on the wire: header byte 0 is transmitted first.
 
 ### DW0, common to all TLPs
+
+```text
+ byte 0           byte 1           byte 2           byte 3
+ 7 6 5 4 3 2 1 0  7 6 5 4 3 2 1 0  7 6 5 4 3 2 1 0  7 6 5 4 3 2 1 0
++-+---+---------+-+-----+-------+-+-+---+---+-----+-----------------+
+|R|Fmt|  Type   |R| TC  | rsvd  |T|E|Att|rsv|Len  |    Length[7:0]  |
+| |1:0|  [4:0]  | |[2:0]|       |D|P|1:0|   |9:8  |                 |
++-+---+---------+-+-----+-------+-+-+---+---+-----+-----------------+
+   ^                                ^ ^
+   |                                | +-- EP, poisoned
+   |                                +---- TD, TLP digest present
+   +-- 2 bits for Gen1/Gen2. Gen3+ widened this to 3 bits at [7:5]
+```
 
 **[CONFIRM]** the exact bit positions in bytes 1 and 2. This is my
 understanding of the Gen1/Gen2 layout, and it is exactly the kind of
@@ -294,6 +378,21 @@ VC0 only, so the low 3 bits are zero throughout.
 
 ### ACK / NAK
 
+```mermaid
+sequenceDiagram
+  participant TX as "dl_tx + replay_buffer"
+  participant RX as "dl_rx"
+  TX->>RX: "TLP seq=N, LCRC"
+  RX->>TX: "Ack seq=N, frees buffer up to N"
+  TX->>RX: "TLP seq=N+1"
+  RX->>TX: "Nak seq=N, bad LCRC on N+1"
+  TX->>RX: "replay from N+1, seq numbers unchanged"
+  RX->>TX: "Ack seq=N+1"
+```
+
+`NEXT_TRANSMIT_SEQ` increments per TLP transmitted, not per replay, which is why a
+replayed TLP carries its original sequence number.
+
 - Ack carries the sequence number of the last correctly received TLP.
   All replay-buffer entries up to and including it are freed.
 - Nak carries the last good sequence number. Everything after it is replayed.
@@ -329,6 +428,19 @@ Six counters, one pair per type:
 Credit units: 1 header credit = 1 header. 1 data credit = 4 DW, or 16
 bytes. **[CONFIRM]** both, and the field widths (believed HdrFC is 8
 bits and DataFC is 12 bits).
+
+```mermaid
+stateDiagram-v2
+  [*] --> FC_INIT1
+  FC_INIT1 --> FC_INIT1: "transmit InitFC1 continuously"
+  FC_INIT1 --> FC_INIT2: "all three types received"
+  FC_INIT2 --> FC_INIT2: "transmit InitFC2 continuously"
+  FC_INIT2 --> FC_ACTIVE: "all three types received"
+  FC_ACTIVE --> FC_ACTIVE: "UpdateFC as credits return"
+```
+
+The TL cannot transmit at all before `FC_ACTIVE`, which makes flow-control
+initialization a hard gate rather than an optimisation.
 
 Initialization: `FC_INIT1` transmits InitFC1 continuously until all
 three types have been received, then `FC_INIT2` does the same for
@@ -530,12 +642,22 @@ start until these are resolved.
 
 ## Layout
 
+```text
+.
+|-- diagrams/   banner, block diagram, and their generators
+|-- sim/        Makefile: build, run, lint. MODULES empty until phase 2
+|-- rtl/        synthesizable Verilog, one module per file. Not created yet
+|-- tb/         self-checking testbenches, one per module. Not created yet
+|-- LICENSE
+'-- README.md
 ```
-diagrams/   block diagram (SVG + generator)
-sim/        Makefile: build, run, lint (empty MODULES list until phase 2)
-rtl/        synthesizable Verilog, one module per file -- not created yet
-tb/         self-checking testbenches, one per module -- not created yet
-```
+
+## References
+
+- [PCI Express Base Specification](https://pcisig.com/specifications) -- the authority every **[CONFIRM]** item resolves against
+- [IEEE 1364-2005, Verilog Hardware Description Language](https://standards.ieee.org/ieee/1364/3641/)
+- [Icarus Verilog](https://steveicarus.github.io/iverilog/)
+- [Verilator](https://www.veripool.org/verilator/) -- used for lint
 
 ## License
 
