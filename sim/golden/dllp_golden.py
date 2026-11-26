@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Golden model + vector generator for crc16.v, dllp_format.v, dllp_parse.v.
 
-CRC-16/X-25 self-test against its published check value is the load-bearing
-verification here (see crc16.v's docstring for why this polynomial was
-chosen over the unconfirmed real PCIe one). dllp_format/parse vectors follow
-the same pattern as tlp_golden.py.
+The PCIe DLLP CRC-16 known-answer test is the load-bearing verification
+here; sim/golden/pcie_crc_ref.py cross-checks it against a spec-style
+implementation. dllp_format/parse vectors follow the same pattern as
+tlp_golden.py.
 """
 
 import random
@@ -30,7 +30,7 @@ def crc16_byte(crc, byte):
     d = byte
     for _ in range(8):
         if (c & 1) ^ (d & 1):
-            c = (c >> 1) ^ 0x8408
+            c = (c >> 1) ^ 0xD008
         else:
             c = c >> 1
         d >>= 1
@@ -45,9 +45,14 @@ def crc16_message(data, seed=0xFFFF, xorout=0xFFFF):
 
 
 def crc16_self_test():
-    result = crc16_message(b"123456789")
-    assert result == 0x906E, f"CRC-16/X-25 self-test failed: got {result:04x}, want 906e"
-    print("self-test OK: crc16_byte matches published CRC-16/X-25 check value 0x906E")
+    # Known answers from the independent pcievhost model; the spec-style
+    # cross-check lives in pcie_crc_ref.py.
+    kats = [((0x00, 0x00, 0x00, 0x00), 0x62B3), ((0x00, 0x00, 0x01, 0x23), 0x85E2),
+            ((0x10, 0x00, 0x0F, 0xFF), 0xCFCE), ((0xA0, 0xFF, 0x0F, 0xFF), 0x87BA)]
+    for data, want in kats:
+        got = crc16_message(bytes(data))
+        assert got == want, f"DLLP CRC-16 self-test failed on {data}: got {got:04x}, want {want:04x}"
+    print("self-test OK: crc16_byte (PCIe DLLP CRC-16, 100Bh reflected) matches pcievhost known answers")
 
 
 # ---------------- dllp_format / dllp_parse ----------------

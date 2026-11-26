@@ -3,7 +3,7 @@
 
 // Requester-side Transaction Layer: issues a single outstanding MemRd32 or
 // MemWr32 at a time and reports the completion. Phase-6 integration scope
-// (README Phases: "6. Top-level integration and two-endpoint loopback"):
+// (README Phases: "6. Top-level integration and back-to-back link test"):
 // 32-bit addressing and single-DW payloads only, one request in flight --
 // enough to prove the full stack works end to end, not a general TL.
 //

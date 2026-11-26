@@ -6,7 +6,7 @@
 // correctly (header+payload DWs match, Ack scheduled with the right seq),
 // a DLLP round-trips correctly, and a corrupted TLP is caught by LCRC and
 // gets a Nak with the right seq -- the three behaviors that matter most for
-// the two-endpoint loopback this feeds into.
+// the back-to-back link test this feeds into.
 //
 // dl_rx's pl_rx_ready is real backpressure (its post-eop verification takes
 // multiple cycles) and is wired straight to dl_tx's pl_tx_ready here -- an

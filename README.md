@@ -1,24 +1,29 @@
 ![pcie-tl-dl](diagrams/banner.svg)
 
 ![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)
-![Status: phase 6](https://img.shields.io/badge/status-phase%206%3A%20loopback%20passing-brightgreen.svg)
+![Status: phase 6](https://img.shields.io/badge/status-phase%206%3A%20all%20tests%20passing-brightgreen.svg)
 ![Scope: TL + DL](https://img.shields.io/badge/scope-TL%20%2B%20DL-6f42c1.svg)
-![Open items: 5](https://img.shields.io/badge/open%20items-5-d97706.svg)
+![Open items: 3](https://img.shields.io/badge/open%20items-3-d97706.svg)
 
 # pcie-tl-dl
 
 Transaction Layer and Data Link Layer of a PCIe Gen1/Gen2 endpoint, in Verilog. No
 Physical Layer: the DL exposes a byte-stream port so a PHY can be attached later.
 
-> **Status: phase 6. All six phases built and passing, including a real
-> two-endpoint loopback.** 21 RTL modules, 15 self-checking testbenches, 6
-> independent golden models, 62,963 checks passing / 0 failing, lint clean.
+> **Status: phase 6. All six phases built and passing, including a back-to-back
+> link test between two instances of the stack.** (A real PCIe link joins a
+> downstream port to an upstream port; wiring two copies of this endpoint's Data
+> Link Layer together is a test harness, not a legal topology, and it is not the
+> LTSSM's Loopback state.) 20 RTL modules plus 2 header files, 16 self-checking
+> testbenches, 6 independent golden models plus a spec-style CRC reference,
+> 63,527 checks passing / 0 failing, lint clean.
 > Of the 21 items originally marked **[CONFIRM]**, 16 are resolved against
-> publicly documented PCIe Gen1/Gen2 behavior; 2 more (LCRC wire byte order,
-> DLLP CRC-16 polynomial) got a concrete, clearly-flagged, self-consistent
-> value once phase 6 needed one to actually transmit bytes -- self-consistent
-> for this repo's own loopback, **not** verified against the real PCI-SIG
-> spec text. 5 items remain genuinely open; see
+> publicly documented PCIe Gen1/Gen2 behavior. The 2 CRC items (DLLP CRC-16
+> polynomial, LCRC wire byte order) now use the PCIe values and are checked
+> byte-for-byte against known-answer vectors from an independent open-source PCIe
+> model; that check found a real bug (both ends fed their CRCs one byte late).
+> Neither has been checked against the PCI-SIG spec text or a commercial
+> endpoint. 3 items remain open; see
 > [Open items requiring sign-off](#open-items-requiring-sign-off), and
 > [Phase 6 scope and integration notes](#phase-6-scope-and-integration-notes)
 > for what phase 6 deliberately simplified to stay buildable.
@@ -28,16 +33,16 @@ Physical Layer: the DL exposes a byte-stream port so a PHY can be attached later
 | | |
 |---|---|
 | Phase | 6 of 6, all complete |
-| RTL | 21 modules, `rtl/*.v` |
-| Testbenches | 15, all self-checking, all passing |
-| Verification | 6 independent Python golden models (`sim/golden/`) plus directed/integration TBs where a golden model isn't the right tool (stateful FSMs, top-level integration) |
-| Checks passing | 62,963 / 62,963, lint clean (`verilator --lint-only`) |
-| Real bugs found via simulation | 7+ -- replay timer never armed, `tl_tx_last` sampled live instead of latched, gearbox silently dropped bytes under backpressure, a permanent RX_STREAM deadlock, an Interrupt Pin bit-position mistake, a missing `rx_req_valid` dispatch for writes, a CplD/write payload mis-routing bug -- each caught by a testbench actually failing, not by inspection |
+| RTL | 20 modules plus 2 header files, `rtl/*.v`, `rtl/*.vh` |
+| Testbenches | 16, all self-checking, all passing |
+| Verification | 6 independent Python golden models (`sim/golden/`) plus directed/integration TBs where a golden model isn't the right tool (stateful FSMs, top-level integration), plus `sim/golden/pcie_crc_ref.py`, a spec-style CRC reference checked against an independent PCIe model |
+| Checks passing | 63,527 / 63,527, lint clean (`verilator --lint-only`) |
+| Real bugs found via simulation | 8 -- both CRCs computed one byte late on TX and RX alike (self-consistent, so the back-to-back test passed; caught by `tb_wire_kat`), replay timer never armed, `tl_tx_last` sampled live instead of latched, gearbox silently dropped bytes under backpressure, a permanent RX_STREAM deadlock, an Interrupt Pin bit-position mistake, a missing `rx_req_valid` dispatch for writes, a CplD/write payload mis-routing bug -- each caught by a testbench actually failing, not by inspection |
 | TLP types specified | 8, across MemRd, MemWr, CfgRd0, CfgWr0, Cpl, CplD |
 | DLLP types specified | 9, across Ack, Nak, InitFC1, InitFC2, UpdateFC |
 | State machines specified | 4, with explicit binary encodings (dl_rx adds 2 more; see scope notes) |
 | Error owners assigned | 12, one owner per error, no overlapping recovery |
-| Open items | 5, enumerated; none block the two-endpoint loopback (see scope notes) |
+| Open items | 3, enumerated (ECRC details, two timeout constants); none block the back-to-back link test |
 
 ```
 $ cd sim && make sim
@@ -56,6 +61,7 @@ $ cd sim && make sim
 === dl_datapath ===      pass=16    fail=0
 === tag_table ===        pass=19    fail=0
 === pcie_loopback ===    pass=8     fail=0
+=== wire_kat ===         pass=564   fail=0
 PASS: all testbenches passed
 ```
 
@@ -87,15 +93,18 @@ That left 5 items that are exact numeric constants (a CRC-16 polynomial, an LCRC
 wire byte order, ECRC's seed/ordering/inversion, a replay-timeout cycle count, a
 completion-timeout cycle count) where recollection isn't a substitute for the spec
 text. Phase 6 couldn't leave all of them open, though -- a real transmitter has to
-put actual bits on the wire. For the two that block framing at all (the CRC-16
-polynomial, the LCRC byte order), the RTL now uses a concrete, working, clearly
-labeled value: named standard algorithms independently cross-checked (CRC-16/X-25
-against its published check value; the LCRC algorithm against Python's
-`zlib.crc32`), not values recalled from memory and not the real PCIe constants.
-Every place this happens says so in a code comment (`rtl/crc16.v`, `rtl/lcrc.v`,
-`rtl/dl_tx.v`). It makes this repo's own loopback self-consistent; it does **not**
-make it spec-compliant, and swapping in the real constants before this talks to a
-real endpoint is still required. ECRC and the two timeout values were never
+put actual bits on the wire. The two that block framing (the CRC-16 polynomial, the
+LCRC byte order) first shipped as clearly labeled stand-ins (CRC-16/X-25, MSB-first
+LCRC). They now use the PCIe values: DLLP CRC-16 polynomial `100Bh`, seed `FFFFh`,
+and for both CRCs the complemented result bit-reversed per byte onto the wire.
+`sim/golden/pcie_crc_ref.py` implements that the way the spec draws it (non-reflected
+register, data LSB first), checks itself against known-answer vectors produced by
+the independent [pcievhost](https://github.com/wyvernSemi/pcievhost) model and
+against `zlib.crc32`, and generates the vectors `tb_wire_kat` compares against every
+byte `dl_tx` puts on the wire. That comparison is what found the one-byte CRC lag:
+the old stand-ins agreed with each other, so the back-to-back test could not see it.
+What is still not done is a check against the PCI-SIG spec text itself or a capture
+from a commercial endpoint. ECRC and the two timeout values were never
 load-bearing for getting bytes on the wire, so they stayed open -- see
 [Phase 6 scope and integration notes](#phase-6-scope-and-integration-notes).
 
@@ -388,8 +397,8 @@ header and payload.
   exists to avoid, so it stays open rather than resolved either way.
 - The variant-bit rule (masking header bits that intermediate routing elements may
   legally rewrite, so ECRC survives switch traversal) is scoped out rather than
-  guessed: this design's only topology is direct endpoint-to-endpoint loopback
-  (phase 6), with no switches or other routing elements between the two instances.
+  guessed: this design's only test topology is two instances of the stack wired
+  back to back (phase 6), with no switches or other routing elements between the two instances.
   There is nothing in transit that can legally rewrite a header bit, so ECRC is
   computed over the TLP exactly as formed at the requester, no masking. A design
   meant to sit behind a real switch would need this rule confirmed against the spec
@@ -425,11 +434,11 @@ CRC-32 over the sequence field and the entire TLP, excluding the LCRC itself.
   same algorithm as the standard CRC-32 used for Ethernet FCS and by zlib's
   `crc32()`, which is where the PCIe LCRC computation is derived from. High
   confidence on the algorithm itself.
-- **[CONFIRM]** the wire byte order of the transmitted 4-byte LCRC (which byte goes
-  first). The algorithm above is standard; which end of the 32-bit result lands on
-  the wire first is a detail I don't have confident recall of, and getting it
-  backwards is exactly the kind of bug that passes a loopback test against itself
-  and fails against a real endpoint -- so it stays open rather than guessed.
+- Wire byte order of the transmitted 4-byte LCRC: each byte of the complemented
+  result is bit-reversed, CRC bits 31:24 first in the spec's MSB-first register,
+  which is the reflected register's low byte first (the same order as an Ethernet
+  FCS). Checked against the pcievhost model's known answers and `zlib.crc32` in
+  `sim/golden/pcie_crc_ref.py`, and on the wire by `tb_wire_kat`.
 
 Implemented as one Verilog function consuming `DATA_W` bits per call,
 so a single implementation serves all three widths.
@@ -456,10 +465,10 @@ Resolved: the type-byte encodings below match the PCIe Base Spec DLLP type table
 
 VC0 only, so the low 3 bits are zero throughout.
 
-**[CONFIRM]** the CRC-16 polynomial (believed `0x100B`, seed `0xFFFF`). The type
-bytes above are well-attested across independent sources; the exact CRC-16
-polynomial is a single bit pattern I'm not confident enough in from memory to
-encode unreviewed -- same failure mode as the LCRC byte order above.
+CRC-16: polynomial `100Bh`, seed `FFFFh`, data LSB first, result complemented and
+bit-reversed per byte, CRC bits 15:8 in DLLP byte 4. `rtl/crc16.v` keeps the register
+in reflected form (polynomial `D008h`). Checked against the pcievhost model's known
+answers in `sim/golden/pcie_crc_ref.py` and on the wire by `tb_wire_kat`.
 
 ### ACK / NAK
 
@@ -715,9 +724,10 @@ is, not applied uniformly:
   `dllp_format`/`dllp_parse`. Each Python model is written independently of
   the Verilog (not transliterated from it), so it catches RTL coding
   mistakes the RTL itself can't self-report. `lcrc`'s and `crc16`'s models
-  additionally self-test against a trusted external reference (Python's
-  `zlib.crc32`, and CRC-16/X-25's published check value) before trusting
-  their own vectors.
+  additionally self-test against external references (`zlib.crc32`, and
+  known-answer DLLPs from the independent pcievhost model) before trusting
+  their own vectors. `tb_wire_kat` then checks every byte `dl_tx` transmits,
+  CRCs included, against `sim/golden/pcie_crc_ref.py`.
 - **Directed, scenario-based testbenches** for stateful FSMs where a golden
   model isn't the right tool: `replay_buffer`, `tag_table`, `fc_credits`,
   `cfg_space`, `dl_tx`+`dl_rx` together (`tb_dl_datapath`). These hand-drive
@@ -738,16 +748,16 @@ is, not applied uniformly:
 3. LCRC, sequence numbering, replay buffer
 4. Flow control credits
 5. Config space and BAR decode
-6. Top-level integration and two-endpoint loopback
+6. Top-level integration and back-to-back link test
 
 All six done. See [Phase 6 scope and integration notes](#phase-6-scope-and-integration-notes)
 for what phase 6 deliberately simplified to stay buildable in one pass.
 
 ## Open items requiring sign-off
 
-Of the original 21 items: 16 are fully resolved, 3 are partially resolved (the
-format/table/algorithm is settled, but one specific numeric constant inside each
-is not), and 2 remain fully open. Every resolution below cites what it's based on:
+Of the original 21 items: 18 are resolved, 1 is partially resolved (the
+algorithm is settled, but the constants inside it are not), and 2 remain fully
+open. Every resolution below cites what it's based on:
 either a publicly documented PCIe Gen1/Gen2 spec value (high confidence, consistent
 across independent sources), or an explicit design decision for something the spec
 leaves to the implementer (scope choices, placeholder IDs, sideband framing).
@@ -777,24 +787,26 @@ before this is treated as final, particularly items 1-11 (the wire-format tables
 16. Approval of the `sop`/`eop`/`is_dllp` sideband framing in
     [DL-to-PL byte stream](#dl-to-pl-byte-stream) -- adopted as specified.
 
-**Partially resolved (3):** table/algorithm settled, one constant inside still open.
+**Resolved by cross-check (2):** checked against an independent implementation, not
+the spec text.
 
-17. LCRC: polynomial, seed, and bit reflection resolved (standard CRC-32, see
-    [LCRC](#lcrc)); wire byte order of the transmitted result is not spec-confirmed
-    -- `rtl/lcrc.v`/`rtl/dl_tx.v` now implement a concrete choice (MSB-first) so
-    phase 6 could actually transmit bytes, clearly flagged in-code as
-    self-consistent-only, not a spec value. Swap before talking to real hardware.
+17. LCRC: standard CRC-32 (see [LCRC](#lcrc)); wire byte order is the complemented
+    result bit-reversed per byte, reflected register's low byte first. Checked
+    against pcievhost known answers, `zlib.crc32`, and on the wire by `tb_wire_kat`.
+19. DLLP CRC-16: polynomial `100Bh`, seed `FFFFh`, same output mapping as the LCRC.
+    Replaced the earlier CRC-16/X-25 stand-in. Same checks as item 17. Switching
+    from the stand-ins also exposed a real RTL bug: `dl_tx` and `dl_rx` both
+    registered the byte fed to the CRC, so each CRC ran one byte behind the
+    wire. Both ends agreed, so the back-to-back test passed until `tb_wire_kat`
+    compared against independent vectors.
+
+**Partially resolved (1):** algorithm settled, constants not.
+
 18. ECRC: polynomial and the variant-bit rule resolved (shares LCRC's polynomial;
     variant-bit rule scoped out, no routing elements in this topology); seed, bit
     ordering, and final inversion are not -- sharing LCRC's polynomial doesn't mean
-    it shares these too, and that's not assumed. Unlike items 17/19, this one never
-    got implemented at all: ECRC/poisoning isn't wired into any phase-6 module (TD/EP
-    are tied 0 in `tlp_format.v`), so there was nothing forcing a concrete choice.
-19. DLLP: all type byte encodings resolved; the CRC-16 polynomial is not
-    spec-confirmed -- `rtl/crc16.v` implements CRC-16/X-25 instead (a named,
-    independently-verifiable standard, checked against its published test vector
-    in `sim/golden/dllp_golden.py`), explicitly *not* the real, still-unconfirmed
-    PCIe DLLP CRC-16. Same self-consistent-only caveat as item 17.
+    it shares these too, and that's not assumed. ECRC/poisoning isn't wired into any
+    phase-6 module (TD/EP are tied 0 in `tlp_format.v`).
 
 **Fully open (2):** exact numeric constants, not resolved by domain knowledge --
 misremembering one of these produces hardware that passes a loopback test against
@@ -810,8 +822,8 @@ clearly commented as placeholders, not as an attempt to guess the real number.
 
 ## Phase 6 scope and integration notes
 
-Getting from six independently-verified modules to a working two-endpoint
-loopback needed a few deliberate scope cuts, each because building the
+Getting from six independently-verified modules to a working back-to-back
+link test needed a few deliberate scope cuts, each because building the
 general version would have been comparable in size to everything else in
 this repo combined. Every one is documented in the relevant file's own
 header comment, not just here:

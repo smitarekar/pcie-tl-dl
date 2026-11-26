@@ -8,9 +8,9 @@
 //
 // The caller is responsible for: seeding crc_in to 32'hFFFFFFFF at the start
 // of a TLP, chaining crc_out -> crc_in across beats, and complementing the
-// final crc_out (^32'hFFFFFFFF) to get the transmitted LCRC value. This
-// module does not decide the wire byte order of that 4-byte result -- that
-// is still an open item (README "Open items requiring sign-off").
+// final crc_out (^32'hFFFFFFFF) to get the transmitted LCRC value. The
+// caller puts that value on the wire low byte first (dl_tx.v), which is the
+// spec's bit-reversed-per-byte mapping; checked by tb_wire_kat.
 //
 // data_in is little-endian within the beat (matches the DL-to-PL byte
 // stream convention in README.md "Interfaces"): data_in[7:0] is the earliest

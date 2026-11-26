@@ -4,7 +4,7 @@
 
 // One PCIe endpoint: dl_tx/dl_rx + tl_requester/tl_completer + tag_table +
 // cfg_space + bar_decode, wired together. README Phase 6 scope: "Top-level
-// integration and two-endpoint loopback" -- two instances of this module,
+// integration and back-to-back link test" -- two instances of this module,
 // cross-connected PL-to-PL, are the loopback (see tb_pcie_loopback.v).
 //
 // Deliberate scope cuts for this integration (each already independently

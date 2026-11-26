@@ -32,7 +32,7 @@ VLFLAGS := --lint-only -Wall --timing -Irtl -Wno-MULTITOP -Wno-UNUSEDSIGNAL -Wno
 # Phase 6: CRC-16 + DLLP pack/unpack, DL layer (dl_tx/dl_rx), tag table,
 # tl_requester/tl_completer/pcie_ep_top, two-endpoint loopback. tb_dl_datapath
 # and tb_pcie_loopback are integration TBs with no matching single rtl/ file.
-MODULES := tlp_format tlp_parse lcrc replay_buffer rx_seq_check fc_credit_ctr fc_credits cfg_space bar_decode crc16 dllp_format dllp_parse dl_datapath tag_table pcie_loopback
+MODULES := tlp_format tlp_parse lcrc replay_buffer rx_seq_check fc_credit_ctr fc_credits cfg_space bar_decode crc16 dllp_format dllp_parse dl_datapath tag_table pcie_loopback wire_kat
 
 # Every module's testbench compiles against all of rtl/*.v rather than just
 # rtl/<m>.v, so a TB whose DUT instantiates other modules (e.g. fc_credits

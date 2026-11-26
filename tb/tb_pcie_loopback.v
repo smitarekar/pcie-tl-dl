@@ -2,7 +2,7 @@
 
 // Two-endpoint loopback: two pcie_ep_top instances, PL byte streams
 // cross-connected (ep0's TX -> ep1's RX and vice versa). README Phase 6:
-// "Top-level integration and two-endpoint loopback."
+// "Top-level integration and back-to-back link test."
 //
 // Proves the full stack end to end: ep0 issues a MemWr32 to ep1's BAR0,
 // which lands in ep1's backing memory (checked directly, independent of

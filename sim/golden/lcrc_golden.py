@@ -9,10 +9,9 @@ implementation is cross-checked against Python's zlib.crc32 (a trusted,
 independently-written reference) in a self-test below, which is a stronger
 check than this repo could give itself alone.
 
-NOTE: the wire byte order of the 4-byte LCRC on transmission is NOT resolved
-(README "Open items requiring sign-off"). This model only computes the running
-32-bit CRC state; byte-ordering it onto the wire is deliberately left to the
-caller (dl_tx), not baked in here.
+This model only computes the running 32-bit CRC state. The wire byte order
+(complemented, low byte first) is the caller's job (dl_tx) and is checked
+separately by sim/golden/pcie_crc_ref.py and tb/tb_wire_kat.v.
 
 Run directly to (re)generate sim/vectors/lcrc_w*_vectors.txt and self-test:
     python3 sim/golden/lcrc_golden.py

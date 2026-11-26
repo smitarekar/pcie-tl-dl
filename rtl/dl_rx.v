@@ -77,12 +77,12 @@ module dl_rx #(
   reg [$clog2(MAX_BYTES+1)-1:0] verify_idx;
   reg [31:0] lcrc_acc;
   wire [31:0] lcrc_next;
-  reg  [7:0] lcrc_byte_in;
+  wire [7:0] lcrc_byte_in = rxbuf[verify_idx];   // same-cycle byte, see dl_tx.v
   lcrc #(.DATA_W(8)) u_lcrc (.crc_in(lcrc_acc), .data_in(lcrc_byte_in), .crc_out(lcrc_next));
 
   wire [15:0] dllp_crc16_next;
   reg  [15:0] dllp_crc16_acc;
-  reg  [7:0]  dllp_crc16_byte_in;
+  wire [7:0]  dllp_crc16_byte_in = rxbuf[verify_idx];
   crc16 u_crc16 (.crc_in(dllp_crc16_acc), .data_in(dllp_crc16_byte_in), .crc_out(dllp_crc16_next));
 
   dllp_parse u_dllp_parse (
@@ -170,14 +170,13 @@ module dl_rx #(
           // Feed seq+TLP bytes (everything except the trailing 4 LCRC
           // bytes) through lcrc.v one byte per cycle.
           if (verify_idx < (rxcnt - 4)) begin
-            lcrc_byte_in <= rxbuf[verify_idx];
             lcrc_acc <= lcrc_next;
             verify_idx <= verify_idx + 1'b1;
           end else begin
-            // Same convention as dl_tx.v: final complement, then MSB-first
-            // on the wire (a self-consistent choice, not confirmed spec).
+            // Same convention as dl_tx.v: final complement, low byte of the
+            // reflected register first on the wire.
             if ((lcrc_acc ^ 32'hFFFF_FFFF) ===
-                {rxbuf[rxcnt-4], rxbuf[rxcnt-3], rxbuf[rxcnt-2], rxbuf[rxcnt-1]}) begin
+                {rxbuf[rxcnt-1], rxbuf[rxcnt-2], rxbuf[rxcnt-3], rxbuf[rxcnt-4]}) begin
               seq_check_pulse <= 1'b1;
               stream_pos <= 2;              // TLP bytes start after the 2 seq bytes
               stream_end <= rxcnt - 4;
@@ -237,11 +236,10 @@ module dl_rx #(
 
         RX_DLLP: begin
           if (verify_idx < 4) begin
-            dllp_crc16_byte_in <= rxbuf[verify_idx];
             dllp_crc16_acc <= dllp_crc16_next;
             verify_idx <= verify_idx + 1'b1;
           end else begin
-            if ((dllp_crc16_acc ^ 16'hFFFF) === {rxbuf[4], rxbuf[5]}) begin
+            if ((dllp_crc16_acc ^ 16'hFFFF) === {rxbuf[5], rxbuf[4]}) begin
               dllp_rx_valid <= 1'b1;
             end else begin
               dllp_rx_crc_bad <= 1'b1;

@@ -88,7 +88,14 @@ module dl_tx (
   reg  [31:0] lcrc_acc;
   wire [31:0] lcrc_next;
   reg         lcrc_update;
-  reg  [7:0]  lcrc_byte_in;
+  // The byte fed to the CRC is the byte being sent this cycle, selected
+  // combinationally. (An earlier version registered it, so the CRC ran one
+  // byte behind the wire: it folded in a stale byte and dropped the last one.
+  // dl_rx had the same lag, so the two agreed with each other and the
+  // loopback passed; tb_wire_kat caught it against known-answer vectors.)
+  wire [7:0]  lcrc_byte_in = (state == TX_SEQ) ?
+                            ((seq_beat == 2'd0) ? {4'b0000, cur_seq[11:8]} : cur_seq[7:0]) :
+                            gb_byte_data;
 
   lcrc #(.DATA_W(8)) u_lcrc (
       .crc_in(lcrc_acc), .data_in(lcrc_byte_in), .crc_out(lcrc_next)
@@ -113,7 +120,9 @@ module dl_tx (
 
   wire [15:0] dllp_crc_next;
   reg  [15:0] dllp_crc_acc;
-  reg  [7:0]  dllp_crc_byte_in;
+  wire [7:0]  dllp_crc_byte_in = (dllp_beat == 3'd0) ? dllp_b0 :
+                                 (dllp_beat == 3'd1) ? dllp_b1 :
+                                 (dllp_beat == 3'd2) ? dllp_b2 : dllp_b3;
   crc16 u_crc16 (.crc_in(dllp_crc_acc), .data_in(dllp_crc_byte_in), .crc_out(dllp_crc_next));
   wire [15:0] dllp_crc_final = dllp_crc_acc ^ 16'hFFFF;
 
@@ -184,7 +193,6 @@ module dl_tx (
             pl_tx_is_dllp <= 1'b0;
             pl_tx_sop <= (seq_beat == 2'd0);
             pl_tx_data <= (seq_beat == 2'd0) ? {4'b0000, cur_seq[11:8]} : cur_seq[7:0];
-            lcrc_byte_in <= (seq_beat == 2'd0) ? {4'b0000, cur_seq[11:8]} : cur_seq[7:0];
             lcrc_update <= 1'b1;
             lcrc_acc <= lcrc_next;
             rb_wr_beat_valid <= 1'b1;
@@ -201,7 +209,6 @@ module dl_tx (
             pl_tx_valid <= 1'b1;
             pl_tx_is_dllp <= 1'b0;
             pl_tx_data <= gb_byte_data;
-            lcrc_byte_in <= gb_byte_data;
             lcrc_acc <= lcrc_next;
             rb_wr_beat_valid <= 1'b1;
             rb_wr_beat_data <= gb_byte_data;
@@ -218,21 +225,22 @@ module dl_tx (
             pl_tx_is_dllp <= 1'b0;
             // lcrc_acc is the raw running CRC; lcrc.v documents the final
             // complement as the caller's job (README-resolved algorithm).
-            // Wire byte order (MSB first here) is one of the two items
-            // still open in README -- this is a self-consistent choice,
-            // not a confirmed spec value; dl_rx must use the same one.
+            // Wire byte order: the reflected register's low byte goes first
+            // (each wire byte is the bit-reversed, complemented CRC byte of
+            // the spec's MSB-first register). Matches zlib/Ethernet FCS order
+            // and the pcievhost model; see sim/golden/pcie_crc_ref.py.
             case (seq_beat)
-              2'd0: pl_tx_data <= lcrc_final[31:24];
-              2'd1: pl_tx_data <= lcrc_final[23:16];
-              2'd2: pl_tx_data <= lcrc_final[15:8];
-              default: pl_tx_data <= lcrc_final[7:0];
+              2'd0: pl_tx_data <= lcrc_final[7:0];
+              2'd1: pl_tx_data <= lcrc_final[15:8];
+              2'd2: pl_tx_data <= lcrc_final[23:16];
+              default: pl_tx_data <= lcrc_final[31:24];
             endcase
             rb_wr_beat_valid <= 1'b1;
             case (seq_beat)
-              2'd0: rb_wr_beat_data <= lcrc_final[31:24];
-              2'd1: rb_wr_beat_data <= lcrc_final[23:16];
-              2'd2: rb_wr_beat_data <= lcrc_final[15:8];
-              default: rb_wr_beat_data <= lcrc_final[7:0];
+              2'd0: rb_wr_beat_data <= lcrc_final[7:0];
+              2'd1: rb_wr_beat_data <= lcrc_final[15:8];
+              2'd2: rb_wr_beat_data <= lcrc_final[23:16];
+              default: rb_wr_beat_data <= lcrc_final[31:24];
             endcase
             if (seq_beat == 2'd3) begin
               pl_tx_eop <= 1'b1;
@@ -249,12 +257,12 @@ module dl_tx (
             pl_tx_is_dllp <= 1'b1;
             pl_tx_sop <= (dllp_beat == 3'd0);
             case (dllp_beat)
-              3'd0: begin pl_tx_data <= dllp_b0; dllp_crc_byte_in <= dllp_b0; end
-              3'd1: begin pl_tx_data <= dllp_b1; dllp_crc_byte_in <= dllp_b1; end
-              3'd2: begin pl_tx_data <= dllp_b2; dllp_crc_byte_in <= dllp_b2; end
-              3'd3: begin pl_tx_data <= dllp_b3; dllp_crc_byte_in <= dllp_b3; end
-              3'd4: pl_tx_data <= dllp_crc_final[15:8];
-              default: pl_tx_data <= dllp_crc_final[7:0];
+              3'd0: pl_tx_data <= dllp_b0;
+              3'd1: pl_tx_data <= dllp_b1;
+              3'd2: pl_tx_data <= dllp_b2;
+              3'd3: pl_tx_data <= dllp_b3;
+              3'd4: pl_tx_data <= dllp_crc_final[7:0];
+              default: pl_tx_data <= dllp_crc_final[15:8];
             endcase
             if (dllp_beat < 3'd4) dllp_crc_acc <= dllp_crc_next;
             if (dllp_beat == 3'd5) begin
